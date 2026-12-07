@@ -28,6 +28,7 @@ jobs:
           wp() { php "$RUNNER_TEMP/wp" "$@"; }
           wp core download
           wp config create --dbname=stihi --dbuser=root --dbpass=root --dbhost=127.0.0.1
+          wp config set DISABLE_WP_CRON true --raw
           wp core install --url=http://127.0.0.1:8081 --title=Test --admin_user=qa --admin_email=qa@example.org --admin_password="$(openssl rand -hex 24)" --skip-email
           wp theme install "$GITHUB_WORKSPACE/outputs/stihamiudivi.zip" --activate
           wp theme is-active stihamiudivi
@@ -35,8 +36,8 @@ jobs:
       - name: Compare original and WordPress on desktop and mobile
         run: |
           php -S 127.0.0.1:8080 -t "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/original.log" 2>&1 &
-          php -S 127.0.0.1:8081 -t "$RUNNER_TEMP/site" > "$RUNNER_TEMP/wordpress.log" 2>&1 &
-          node wordpress/verify.mjs http://127.0.0.1:8080/index.html http://127.0.0.1:8081/
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:8081 -t "$RUNNER_TEMP/site" > "$RUNNER_TEMP/wordpress.log" 2>&1 &
+          node wordpress/verify.mjs http://127.0.0.1:8080/index.html http://127.0.0.1:8081/ || { tail -100 "$RUNNER_TEMP/wordpress.log"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: stihamiudivi-wordpress-theme

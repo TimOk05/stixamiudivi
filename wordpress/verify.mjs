@@ -32,6 +32,9 @@ try {
   const pending = new Map();
   ws.onmessage = event => {
     const reply = JSON.parse(event.data);
+    if (reply.method === "Runtime.exceptionThrown") {
+      console.error(reply.params.exceptionDetails.exception?.description || reply.params.exceptionDetails.text);
+    }
     if (!pending.has(reply.id)) return;
     const {resolve, reject} = pending.get(reply.id);
     pending.delete(reply.id);
@@ -49,6 +52,7 @@ try {
     return reply.result.value;
   }
   await call("Page.enable");
+  await call("Runtime.enable");
   await call("Network.enable");
   await call("Network.setBlockedURLs", { urls: ["*://docs.google.com/*"] });
   await call("Emulation.setEmulatedMedia", { features: [{name:"prefers-reduced-motion", value:"reduce"}] });
@@ -56,7 +60,10 @@ try {
     await call("Page.navigate", { url });
     for (let i = 0; i < 200; i++) {
       if (await evaluate("location.href === " + JSON.stringify(url) + " && document.readyState === 'complete' && document.querySelectorAll('.presentation-tile').length === 34")) break;
-      if (i === 199) throw new Error("Page did not finish loading: " + url);
+      if (i === 199) {
+        const state = await evaluate("({url:location.href,state:document.readyState,title:document.title,heading:document.querySelector('h1')?.textContent,tiles:document.querySelectorAll('.presentation-tile').length,scripts:[...document.scripts].map(s=>s.src).filter(Boolean)})");
+        throw new Error("Page did not finish loading: " + JSON.stringify(state));
+      }
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     return evaluate(`(async () => {
