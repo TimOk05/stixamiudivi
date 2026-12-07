@@ -59,10 +59,11 @@ function openGalleryItem(tile) {
 const presentationGallery = document.querySelector("#presentation-gallery");
 
 if (presentationGallery) {
+  const publicBase = new URL(".", document.currentScript.src);
   const items = Array.from({ length: 34 }, (_, index) => {
     const number = String(index + 1).padStart(2, "0");
     const label = `Пример оформления ${index + 1}`;
-    const src = `public/formatting/formatting-${number}.jpg`;
+    const src = new URL(`formatting/formatting-${number}.jpg`, publicBase).href;
     return `<button class="presentation-tile" type="button" data-media-src="${src}" data-media-alt="${label}" aria-label="Открыть ${label.toLowerCase()}"><img src="${src}" alt="${label}" loading="lazy"></button>`;
   });
   presentationGallery.innerHTML = items.join("");

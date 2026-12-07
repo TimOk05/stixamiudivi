@@ -1,0 +1,53 @@
+name: Check WordPress theme
+on:
+  push:
+    branches: [main]
+    paths: ['wordpress/**', 'index.html', 'public/**', '.github/workflows/wordpress-theme.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  theme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build theme ZIP
+        run: node wordpress/build.mjs
+      - name: Install WordPress and activate the packaged theme
+        run: |
+          set -eu
+          sudo systemctl start mysql
+          mysql -uroot -proot -e 'CREATE DATABASE stihi'
+          curl -fsSLo "$RUNNER_TEMP/wp" https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+          mkdir "$RUNNER_TEMP/site"
+          cd "$RUNNER_TEMP/site"
+          wp() { php "$RUNNER_TEMP/wp" "$@"; }
+          wp core download
+          wp config create --dbname=stihi --dbuser=root --dbpass=root --dbhost=127.0.0.1
+          wp core install --url=http://127.0.0.1:8081 --title=Test --admin_user=qa --admin_email=qa@example.org --admin_password="$(openssl rand -hex 24)" --skip-email
+          wp theme install "$GITHUB_WORKSPACE/outputs/stihamiudivi.zip" --activate
+          wp theme is-active stihamiudivi
+          wp eval 'if ( count( stihi_gallery_items( "works" ) ) !== 49 || count( stihi_gallery_items( "reviews" ) ) !== 49 ) exit(1); set_theme_mod( "stihi_hero_1", "Проверка" ); ob_start(); stihi_text( "hero_1" ); if ( ob_get_clean() !== "Проверка" ) exit(1); remove_theme_mod( "stihi_hero_1" );'
+      - name: Compare original and WordPress on desktop and mobile
+        run: |
+          php -S 127.0.0.1:8080 -t "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/original.log" 2>&1 &
+          php -S 127.0.0.1:8081 -t "$RUNNER_TEMP/site" > "$RUNNER_TEMP/wordpress.log" 2>&1 &
+          node wordpress/verify.mjs http://127.0.0.1:8080/index.html http://127.0.0.1:8081/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stihamiudivi-wordpress-theme
+          path: outputs/stihamiudivi.zip
+      - name: Publish the installable ZIP for a new theme version
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^Version: //p' wordpress/theme/style.css)
+          tag="wordpress-theme-v$version"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" outputs/stihamiudivi.zip --target "$GITHUB_SHA" --latest=false --title "Стихами удиви · WordPress $version" --notes "ZIP-тема для установки через Внешний вид → Темы."
+          fi
