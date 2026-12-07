@@ -113,5 +113,10 @@ try {
     chrome.kill();
     await ended;
   }
-  fs.rmSync(profile, {recursive: true, force: true, maxRetries: 5});
+  try {
+    fs.rmSync(profile, {recursive: true, force: true, maxRetries: 5});
+  } catch (error) {
+    if (error.code !== "ENOTEMPTY") throw error;
+    console.warn("Chromium is still closing its temporary profile.");
+  }
 }
