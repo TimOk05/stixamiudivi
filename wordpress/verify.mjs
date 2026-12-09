@@ -85,6 +85,21 @@ try {
     assert.equal(actual.length, baseline.length);
     for (const [i, node] of actual.entries()) assert.deepEqual(node, baseline[i], "Different element at " + i + " (" + node[0] + ")");
     assert.ok((await call("Page.captureScreenshot")).data === before, "First-screen screenshots differ at width " + width);
+    if (width === 1440) {
+      const cards = await evaluate(`Array.from(document.querySelectorAll(".works-grid .work-card"), card => {
+        const { top, height } = card.getBoundingClientRect();
+        return { top, height };
+      })`);
+      assert.equal(cards.length, 3);
+      assert.ok(cards[0].height > 0 && cards.every(card => card.top === cards[0].top && card.height === cards[0].height), "Desktop work photos must line up");
+    }
+    assert.equal(await evaluate(`(async () => {
+      const button = document.querySelector(".bank-details .payment-copy");
+      let copied;
+      navigator.clipboard.writeText = async value => { copied = value; };
+      button.click();
+      return copied === button.querySelector("strong").textContent.replace(/\\s/g, "");
+    })()`), true, "The bank card button must copy the displayed number");
     assert.equal(await evaluate(`(async () => {
       document.querySelector(".works-gallery-tile").click();
       const img = document.querySelector("#works-dialog-image"); await img.decode();

@@ -5,6 +5,10 @@
 .work-image-button img{pointer-events:none}
 .work-image-button:focus-visible{outline:3px solid #fff;outline-offset:-6px}
 .work-card::after,.work-card figcaption{pointer-events:none}
+@media (min-width: 1001px) {
+  .works-grid .work-card { min-height: 400px; }
+  .works-grid .work-card-large { grid-row: auto; }
+}
 html.work-viewer-open{overflow:hidden}
 .works-dialog{width:min(94vw,1040px);height:min(94vh,900px);height:min(94dvh,900px);max-width:94vw;max-height:94dvh;padding:0;border:0;overflow:hidden;background:#fffdf9;box-shadow:0 26px 90px rgba(35,19,30,.36)}
 .works-dialog[open]{display:flex;flex-direction:column}

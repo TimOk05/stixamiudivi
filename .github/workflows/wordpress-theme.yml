@@ -54,3 +54,11 @@ jobs:
           if ! gh release view "$tag" > /dev/null 2>&1; then
             gh release create "$tag" outputs/stihamiudivi.zip --target "$GITHUB_SHA" --latest=false --title "Стихами удиви · WordPress $version" --notes "ZIP-тема для установки через Внешний вид → Темы."
           fi
+          if [ "$version" = "1.0.1" ]; then
+            gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq 'stihamiudivi.zip'
+            previous_tag="wordpress-theme-v1.0.0"
+            previous_assets=$(gh release view "$previous_tag" --json assets --jq '.assets[].name')
+            if grep -Fxq 'stihamiudivi.zip' <<< "$previous_assets"; then
+              gh release delete-asset "$previous_tag" stihamiudivi.zip --yes
+            fi
+          fi
